@@ -1,3 +1,5 @@
+"""High-level utilities for Epic Games Store authentication flows."""
+
 import requests
 
 from src.auth_code_utils import get_authorization_code, get_url_to_visit_for_auth_code
@@ -12,6 +14,9 @@ from src.io_utils import (
     get_epic_cookie_file_name,
     load_target_auth_client,
 )
+from src.log_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def get_token(
@@ -21,14 +26,26 @@ def get_token(
     ask_for_long_token: bool = False,
     verbose: bool = True,
 ) -> str | None:
+    """Get an access token for the given auth client.
+
+    Args:
+        client: Auth client dictionary with id and secret.
+        authorization_code: Optional authorization code for user auth.
+        rely_on_oauth_basic: Whether to use HTTP Basic auth.
+        ask_for_long_token: Whether to request a long-lived token.
+        verbose: Whether to log progress.
+
+    Returns:
+        Access token string, or None if unavailable.
+    """
     if client["secret"] is None:
         if verbose:
-            print("No access token, because the client secret is unknown.")
+            logger.info("No access token, because the client secret is unknown.")
         access_token = None
     else:
         if len(authorization_code) == 0:
             if verbose:
-                print("Using client credentials.")
+                logger.info("Using client credentials.")
             access_token = get_access_token_with_client_credentials(
                 client["id"],
                 client["secret"],
@@ -38,7 +55,7 @@ def get_token(
             )
         else:
             if verbose:
-                print("Using authorization code.")
+                logger.info("Using authorization code.")
             access_token = get_access_token_with_authorization_code(
                 client["id"],
                 client["secret"],
@@ -51,6 +68,14 @@ def get_token(
 
 
 def get_headers(access_token: str | None = "") -> dict[str, str]:
+    """Build HTTP headers, optionally including an access token.
+
+    Args:
+        access_token: The access token, or None/empty to omit auth.
+
+    Returns:
+        Dictionary of HTTP headers.
+    """
     if access_token is None:
         access_token = ""
 
@@ -66,26 +91,37 @@ def get_cookies(
     access_token: str | None,
     verbose: bool = True,
 ) -> dict[str, str]:
-    # References:
-    # - https://github.com/woctezuma/egs-15DaysofGames/issues/3
-    # - https://github.com/MixV2/EpicResearch/issues/89#issuecomment-1003520859
+    """Build cookies dictionary for EGS requests.
 
+    Args:
+        authorization_code: Optional authorization code.
+        access_token: Optional access token.
+        verbose: Whether to log which credential is used.
+
+    Returns:
+        Cookies dictionary with EPIC_BEARER_TOKEN if available.
+    """
     if access_token is None or len(access_token) == 0:
         if authorization_code is None or len(authorization_code) == 0:
             cookies = {}
         else:
             cookies = {"EPIC_BEARER_TOKEN": authorization_code}
             if verbose:
-                print("Using authorization code in a cookie field.")
+                logger.info("Using authorization code in a cookie field.")
     else:
         cookies = {"EPIC_BEARER_TOKEN": access_token}
         if verbose:
-            print("Using access token in a cookie field.")
+            logger.info("Using access token in a cookie field.")
 
     return cookies
 
 
 def get_simple_json_query() -> dict[str, str]:
+    """Get a simple GraphQL query for testing authentication.
+
+    Returns:
+        Dictionary with a GraphQL query string.
+    """
     json_query = {
         "query": "{ Catalog { searchStore(count:3, start: 0) { paging {total} elements {title} } } }",
     }
@@ -98,9 +134,22 @@ def query_graphql_while_auth(
     rely_on_oauth_basic: bool = False,
     ask_for_long_token: bool = True,
     authorization_code: str = "",
-    auth_clients_fname: str = None,
+    auth_clients_fname: str | None = None,
     verbose: bool = True,
 ) -> dict:
+    """Query the EGS GraphQL API with authentication.
+
+    Args:
+        target_client_name: Name of the auth client to use.
+        rely_on_oauth_basic: Whether to use HTTP Basic auth.
+        ask_for_long_token: Whether to request a long-lived token.
+        authorization_code: Optional authorization code.
+        auth_clients_fname: Path to auth clients file.
+        verbose: Whether to log details.
+
+    Returns:
+        The JSON response dictionary from the API.
+    """
     client = load_target_auth_client(
         target_client_name,
         auth_clients_fname=auth_clients_fname,
@@ -127,11 +176,11 @@ def query_graphql_while_auth(
     if r.ok:
         data = r.json()
     else:
-        print(r.status_code)
+        logger.warning("GraphQL request failed with status: %d", r.status_code)
         data = {}
 
     if verbose:
-        print(data)
+        logger.info("Response: %s", data)
 
     return data
 

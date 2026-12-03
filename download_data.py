@@ -1,8 +1,6 @@
-from src.aggregate_utils import download_all_promos
-from src.io_utils import save_promos
+"""Download promotions data from the Epic Games Store."""
+
+from cli import main
 
 if __name__ == "__main__":
-    include_dlc = True
-    auth_code = None
-    all_promos = download_all_promos(include_dlc=include_dlc, auth_code=auth_code)
-    save_promos(all_promos)
+    main(["download", "--include-dlc"])

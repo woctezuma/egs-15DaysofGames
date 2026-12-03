@@ -17,19 +17,43 @@ pip install -r requirements.txt
 
 ## Usage
 
-To download data of upcoming promotions:
+### Command-Line Interface (CLI)
+
+A unified CLI is available via `cli.py`:
 
 ```bash
+# Download all promotions data
+python cli.py download --include-dlc -o data/promos.json
+
+# Filter and display upcoming promotions
+python cli.py filter
+
+# Show current promotions instead of upcoming
+python cli.py filter --current
+
+# Check authentication status
+python cli.py auth --client launcherAppClient2
+
+# Suppress verbose output
+python cli.py download -q
+```
+
+### Legacy Scripts
+
+The original scripts are still available as thin wrappers around the CLI:
+
+```bash
+# Download data of upcoming promotions
 python download_data.py
-```
 
-To filter promotions to focus on potential free games:
-
-```bash
+# Filter promotions to focus on potential free games
 python filter_promotions.py
+
+# Check authentication (work-in-progress)
+python check_auth.py
 ```
 
-### Work-In-Progress
+### Work-In-Progress: Authentication
 
 (Optional) To receive an Access Token for different Auth Clients, with or without an authorization code:
 
@@ -56,6 +80,68 @@ NB: cookie information is required to be able to receive a temporary authorizati
 
 </p>
 </details>
+
+## Data Format
+
+The downloaded data (`data/promos.json`) is a JSON array of store elements. Each element contains:
+
+```json
+{
+  "title": "Game Title",
+  "promotions": {
+    "promotionalOffers": [
+      {
+        "promotionalOffers": [
+          {
+            "startDate": "2024-12-15T17:00:00.000Z",
+            "endDate": "2024-12-16T17:00:00.000Z",
+            "discountSetting": {
+              "discountType": "PERCENTAGE",
+              "discountPercentage": 0
+            }
+          }
+        ]
+      }
+    ],
+    "upcomingPromotionalOffers": []
+  }
+}
+```
+
+-   `discountPercentage: 0` indicates a **100% discount** (free game).
+-   Dates are in ISO 8601 format (UTC).
+
+## Project Structure
+
+```
+├── cli.py                  # Unified command-line interface
+├── download_data.py        # Legacy: download promotions script
+├── filter_promotions.py    # Legacy: filter promotions script
+├── check_auth.py           # Legacy: authentication check script
+├── tests.py                # Unit tests (with mocked API calls)
+├── requirements.txt        # Python dependencies (requests, tqdm)
+├── data/                   # Data files (promos.json, auth_clients.json)
+└── src/                    # Source modules
+    ├── aggregate_utils.py  # Paginated download aggregation
+    ├── auth_code_utils.py  # Authorization code retrieval
+    ├── auth_token_utils.py # OAuth token management
+    ├── auth_utils.py       # High-level auth flows
+    ├── download_utils.py   # GraphQL API queries
+    ├── filter_utils.py     # Promotion filtering
+    ├── io_utils.py         # File I/O (load/save JSON)
+    ├── log_utils.py        # Logging configuration
+    ├── print_utils.py      # Formatted output
+    ├── search_utils.py     # Title search
+    └── sort_utils.py       # Sorting/sanitizing promos
+```
+
+## Testing
+
+Run the test suite (external API calls are mocked):
+
+```bash
+python tests.py -v
+```
 
 ## Results
 

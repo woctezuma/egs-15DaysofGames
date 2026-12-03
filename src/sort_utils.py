@@ -1,7 +1,20 @@
+"""Utilities for sorting and sanitizing promotional data."""
+
 from src.filter_utils import get_promo_str
+from src.log_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def sanitize_promos(promos: list[dict]) -> list[dict]:
+    """Replace None date values with 'N/A' in promotional offers.
+
+    Args:
+        promos: List of store element dictionaries.
+
+    Returns:
+        Sanitized list with None dates replaced by 'N/A'.
+    """
     sanitized_promos = []
 
     for e in promos:
@@ -22,6 +35,15 @@ def sanitize_promos(promos: list[dict]) -> list[dict]:
 
 
 def get_sorted_promos(promos: list[dict], check_upcoming_promos: bool) -> list[dict]:
+    """Sort promotions by start and end dates.
+
+    Args:
+        promos: List of store element dictionaries.
+        check_upcoming_promos: Whether to sort upcoming or current promotions.
+
+    Returns:
+        Sorted list of promotions.
+    """
     promo_str = get_promo_str(check_upcoming_promos)
 
     sanitized_promos = sanitize_promos(promos)

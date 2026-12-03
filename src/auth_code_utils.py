@@ -1,15 +1,29 @@
+"""Utilities for obtaining Epic Games Store authorization codes."""
+
 import requests
 
 from src.io_utils import get_epic_cookie_file_name, load_epic_cookie_from_disk
+from src.log_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def get_egs_auth_url() -> str:
+    """Get the EGS authentication redirect URL.
+
+    Returns:
+        The authentication URL string.
+    """
     url = "https://www.epicgames.com/id/api/redirect"
     return url
 
 
 def get_auth_client() -> dict[str, str | None]:
-    # Reference: https://github.com/MixV2/EpicResearch/blob/master/docs/auth/auth_clients.md
+    """Get the default GraphQL website auth client credentials.
+
+    Returns:
+        Dictionary with name, id, and secret (None for public client).
+    """
     auth_client = {
         "name": "graphqlWebsite",
         "id": "319e1527d0be4457a1067829fc0ad86e",
@@ -19,7 +33,16 @@ def get_auth_client() -> dict[str, str | None]:
     return auth_client
 
 
-def get_url_to_visit_for_auth_code(client_id: str = None, verbose: bool = True) -> str:
+def get_url_to_visit_for_auth_code(client_id: str | None = None, verbose: bool = True) -> str:
+    """Build the URL to visit in a browser to obtain an authorization code.
+
+    Args:
+        client_id: The auth client ID. Defaults to the GraphQL website client.
+        verbose: Whether to log the URL.
+
+    Returns:
+        Full URL with client ID and response type parameters.
+    """
     url = get_egs_auth_url()
 
     if client_id is None:
@@ -29,16 +52,26 @@ def get_url_to_visit_for_auth_code(client_id: str = None, verbose: bool = True) 
     full_url = f"{url}?clientId={client_id}&responseType=code"
 
     if verbose:
-        print(f"Please visit {full_url} in a web-browser to find `authorizationCode`.")
+        logger.info("Please visit %s in a web-browser to find `authorizationCode`.", full_url)
 
     return full_url
 
 
 def get_authorization_code(
-    client_id: str = None,
-    cookie_fname: str = None,
+    client_id: str | None = None,
+    cookie_fname: str | None = None,
     verbose: bool = True,
 ) -> str:
+    """Retrieve an authorization code using stored cookies.
+
+    Args:
+        client_id: The auth client ID.
+        cookie_fname: Path to the cookie file.
+        verbose: Whether to log progress.
+
+    Returns:
+        The authorization code, or empty string if not found.
+    """
     full_url = get_url_to_visit_for_auth_code(client_id=client_id, verbose=verbose)
     cookies = load_epic_cookie_from_disk(fname=cookie_fname)
 
@@ -58,7 +91,7 @@ def get_authorization_code(
         code = ""
 
     if verbose:
-        print(f"Authorization code: {code} (automatically retrieved)")
+        logger.info("Authorization code: %s (automatically retrieved)", code)
 
     return code
 

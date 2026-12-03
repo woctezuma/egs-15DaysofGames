@@ -1,11 +1,21 @@
+"""Utilities for obtaining and managing Epic Games Store access tokens."""
+
 import base64
 
 import requests
 from requests.auth import HTTPBasicAuth
 
+from src.log_utils import get_logger
+
+logger = get_logger(__name__)
+
 
 def get_egs_hosts() -> dict[str, str]:
-    # Reference: https://github.com/derrod/legendary/blob/master/legendary/api/egs.py
+    """Get the dictionary of EGS API hostnames.
+
+    Returns:
+        Dictionary mapping host types to their hostnames.
+    """
     egs_hosts = {
         "_oauth_host": "account-public-service-prod.ol.epicgames.com",
         "_launcher_host": "launcher-public-service-prod.ol.epicgames.com",
@@ -22,6 +32,11 @@ def get_egs_hosts() -> dict[str, str]:
 
 
 def get_egs_oauth_url() -> str:
+    """Get the OAuth token endpoint URL.
+
+    Returns:
+        The OAuth token URL string.
+    """
     egs_hosts = get_egs_hosts()
     _oauth_host = egs_hosts["_oauth_host"]
 
@@ -31,18 +46,43 @@ def get_egs_oauth_url() -> str:
 
 
 def encode_in_base64(s: str) -> str:
-    # Reference: https://stackoverflow.com/a/41437531/376454
+    """Encode a string in base64.
+
+    Args:
+        s: String to encode.
+
+    Returns:
+        Base64-encoded string.
+    """
     base64_str = base64.b64encode(s.encode()).decode()
     return base64_str
 
 
 def convert_to_base64_secret(client_id: str, client_secret: str) -> str:
+    """Convert client credentials to a base64-encoded secret.
+
+    Args:
+        client_id: The auth client ID.
+        client_secret: The auth client secret.
+
+    Returns:
+        Base64-encoded 'client_id:client_secret' string.
+    """
     s = f"{client_id}:{client_secret}"
     base64_secret = encode_in_base64(s)
     return base64_secret
 
 
 def get_secret_headers(client_id: str, client_secret: str) -> dict:
+    """Build HTTP headers with base64-encoded client credentials.
+
+    Args:
+        client_id: The auth client ID.
+        client_secret: The auth client secret.
+
+    Returns:
+        Dictionary of HTTP headers.
+    """
     secret = convert_to_base64_secret(client_id, client_secret)
 
     headers = {
@@ -59,6 +99,18 @@ def get_access_token(
     rely_on_oauth_basic: bool = False,
     verbose: bool = True,
 ) -> str | None:
+    """Request an access token from the EGS OAuth endpoint.
+
+    Args:
+        client_id: The auth client ID.
+        client_secret: The auth client secret.
+        body_data: The request body data (grant_type, etc.).
+        rely_on_oauth_basic: Whether to use HTTP Basic auth instead of headers.
+        verbose: Whether to log response details.
+
+    Returns:
+        The access token string, or None if the request failed.
+    """
     if rely_on_oauth_basic:
         r = requests.post(
             url=get_egs_oauth_url(),
@@ -77,12 +129,12 @@ def get_access_token(
         access_token = data["access_token"]
 
         if verbose:
-            print(data)
+            logger.info("Token response: %s", data)
     else:
         access_token = None
 
         if verbose:
-            print(r.status_code)
+            logger.warning("Token request failed with status: %d", r.status_code)
 
     return access_token
 
@@ -94,7 +146,18 @@ def get_access_token_with_client_credentials(
     ask_for_long_token: bool = False,
     verbose: bool = True,
 ) -> str | None:
-    # Reference: https://github.com/MixV2/EpicResearch/blob/master/docs/auth/grant_types/client_credentials.md
+    """Get an access token using client credentials grant type.
+
+    Args:
+        client_id: The auth client ID.
+        client_secret: The auth client secret.
+        rely_on_oauth_basic: Whether to use HTTP Basic auth.
+        ask_for_long_token: Whether to request a long-lived token.
+        verbose: Whether to log details.
+
+    Returns:
+        The access token, or None on failure.
+    """
     body_data = {"grant_type": "client_credentials"}
     if ask_for_long_token:
         body_data["token_type"] = "eg1"
@@ -116,7 +179,19 @@ def get_access_token_with_authorization_code(
     ask_for_long_token: bool = False,
     verbose: bool = True,
 ) -> str | None:
-    # Reference: https://github.com/MixV2/EpicResearch/blob/master/docs/auth/grant_types/authorization_code.md
+    """Get an access token using authorization code grant type.
+
+    Args:
+        client_id: The auth client ID.
+        client_secret: The auth client secret.
+        authorization_code: The authorization code from the browser flow.
+        rely_on_oauth_basic: Whether to use HTTP Basic auth.
+        ask_for_long_token: Whether to request a long-lived token.
+        verbose: Whether to log details.
+
+    Returns:
+        The access token, or None on failure.
+    """
     body_data = {"grant_type": "authorization_code", "code": f"{authorization_code}"}
     if ask_for_long_token:
         body_data["token_type"] = "eg1"
@@ -131,6 +206,14 @@ def get_access_token_with_authorization_code(
 
 
 def get_oauth_headers(access_token: str) -> dict[str, str]:
+    """Build OAuth headers with a bearer token.
+
+    Args:
+        access_token: The access token to include.
+
+    Returns:
+        Dictionary of HTTP headers.
+    """
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:95.0) Gecko/20100101 Firefox/95.0",
         "Accept": "application/json",

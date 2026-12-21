@@ -1,3 +1,5 @@
+import unittest
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -199,6 +201,7 @@ class TestIOUtilsMethods(TestCase):
         promos = src.io_utils.load_promos()
 
         dummy_fname = "data/dummy_promos.json"
+        self.addCleanup(Path(dummy_fname).unlink, missing_ok=True)
         src.io_utils.save_promos(promos, dummy_fname)
         dummy_promos = src.io_utils.load_promos(dummy_fname)
 
@@ -772,3 +775,7 @@ class TestAuthUtils(TestCase):
         self.assertIn("Catalog", data["data"].keys())
         result = data["data"]["Catalog"]["searchStore"]
         self.assertGreater(len(result["elements"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
